@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ognav"
+version = "0.1.0"
+description = "Learning traversability for long-horizon off-road navigation: costmaps from lidar, satellite imagery and OpenStreetMap"
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+    { name = "Kasi Viswanath" },
+    { name = "Jason M. Gregory" },
+    { name = "Shaunak Kolhe" },
+    { name = "Srikanth Saripalli" },
+]
+dependencies = [
+    "numpy",
+    "torch",
+    "transformers>=4.56",
+    "opencv-python",
+    "pillow",
+    "open3d",
+    "laspy[lazrs]",
+    "pyproj",
+    "rasterio",
+    "shapely>=2",
+    "geopandas",
+    "pandas",
+    "requests",
+    "matplotlib",
+]
+
+[project.urls]
+Paper = "https://arxiv.org/abs/2607.23743"
+
+[project.scripts]
+ognav = "ognav.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["ognav*"]
+
+[tool.setuptools.package-data]
+ognav = ["weights/*.pth"]

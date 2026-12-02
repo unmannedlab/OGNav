@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "OGNav"
+authors:
+  - family-names: Viswanath
+    given-names: Kasi
+  - family-names: Gregory
+    given-names: Jason M.
+  - family-names: Kolhe
+    given-names: Shaunak
+  - family-names: Saripalli
+    given-names: Srikanth
+preferred-citation:
+  type: article
+  title: "Learning Traversability for Long Horizon Off-Road Navigation"
+  authors:
+    - family-names: Viswanath
+      given-names: Kasi
+    - family-names: Gregory
+      given-names: Jason M.
+    - family-names: Kolhe
+      given-names: Shaunak
+    - family-names: Saripalli
+      given-names: Srikanth
+  journal: "arXiv preprint arXiv:2607.23743"
+  year: 2026
+  url: "https://arxiv.org/abs/2607.23743"

@@ -1,0 +1,14 @@
+numpy
+torch
+transformers>=4.56
+opencv-python
+pillow
+open3d
+laspy[lazrs]
+pyproj
+rasterio
+shapely>=2
+geopandas
+pandas
+requests
+matplotlib
