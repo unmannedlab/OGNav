@@ -1,6 +1,7 @@
 """State identification and the source registry.
 
-USGS is national (always queried). State sources are added when the AOI
+USGS is national and OpenTopography worldwide (both always queried);
+sources in REGIONAL_SOURCES are added when the AOI touches their region. State sources are added when the AOI
 intersects a state we have a client for. To add a state, implement a
 `LidarSource` and register it in `STATE_SOURCES`.
 
@@ -13,6 +14,7 @@ Boundary layers (Census cartographic boundaries) are resolved automatically:
 
 from __future__ import annotations
 
+import inspect
 import os
 from typing import Optional
 
@@ -20,6 +22,21 @@ from .aoi import AOI
 from .base import LidarSource
 from .planetary import PlanetaryComputerSource
 from .ept import EPTSource
+from .opentopography import OpenTopographySource
+from .brandenburg import BrandenburgSource
+from .canada import CanadaSource
+from .england import EnglandSource
+from .ept import SaoPauloSource
+from .flanders import FlandersSource
+from .france import FranceSource
+from .japan import JapanSource
+from .luxembourg import LuxembourgSource
+from .netherlands import NetherlandsSource
+from .noaa import NOAASource
+from .nrw import NRWSource
+from .poland import PolandSource
+from .scotland import ScotlandSource
+from .swiss import SwissSource
 from .texas import TexasSource
 from .usgs import USGSSource
 
@@ -27,6 +44,24 @@ from .usgs import USGSSource
 STATE_SOURCES: dict[str, type[LidarSource]] = {
     "TX": TexasSource,
 }
+
+# National / regional sources outside the US, each with a rough lon/lat
+# envelope (`region`) so it is only queried for AOIs that can touch it.
+REGIONAL_SOURCES: list[type[LidarSource]] = [
+    CanadaSource, NOAASource,                            # North America
+    FranceSource, SwissSource, NRWSource, NetherlandsSource, LuxembourgSource,
+    FlandersSource, BrandenburgSource,
+    PolandSource, EnglandSource, ScotlandSource,         # Europe
+    JapanSource,                                         # Asia
+    SaoPauloSource,                                      # South America
+]
+
+
+def _in_region(aoi: AOI, region) -> bool:
+    x0, y0, x1, y1 = aoi.bounds_wgs84
+    rx0, ry0, rx1, ry1 = region
+    return x0 <= rx1 and x1 >= rx0 and y0 <= ry1 and y1 >= ry0
+
 
 _CACHE = os.environ.get(
     "LIDAR_FETCH_CACHE",
@@ -112,7 +147,7 @@ def sources_for(
     cache_dir: Optional[str] = None,
     **kwargs,
 ) -> list[LidarSource]:
-    """Matching state sources + USGS. Boundary layers auto-download by default.
+    """Matching state sources + USGS + OpenTopography. Boundary layers auto-download by default.
 
     Set download=False to stay offline; then a state layer is used only if you
     supply one, otherwise the run is USGS-only.
@@ -141,4 +176,10 @@ def sources_for(
         sources.append(EPTSource(states, max_points=kwargs.get("max_points"),
                                  cache_dir=cache_dir))
     sources.append(PlanetaryComputerSource())   # COPC mirror (<= 2022)
+    for factory in REGIONAL_SOURCES:
+        if _in_region(aoi, factory.region):
+            params = inspect.signature(factory.__init__).parameters
+            opts = {"cache_dir": cache_dir, "max_points": kwargs.get("max_points")}
+            sources.append(factory(**{k: v for k, v in opts.items() if k in params}))
+    sources.append(OpenTopographySource(cache_dir=cache_dir))   # worldwide
     return sources

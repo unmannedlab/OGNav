@@ -21,7 +21,7 @@ def main(argv=None):
 
     src = ap.add_argument_group('own data (optional)')
     src.add_argument('--lidar', nargs='+', metavar='LAS',
-                     help="LAS/LAZ files (required outside the US); without "
+                     help="LAS/LAZ files (required where no public lidar covers the area); without "
                           "--lat/--lon the area is taken from these files")
     src.add_argument('--lidar-epsg', type=int,
                      help="EPSG code of the lidar if the files carry no CRS")

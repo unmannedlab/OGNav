@@ -45,6 +45,8 @@ def _states_of(name: str) -> set[str]:
 
 class EPTSource(LidarSource):
     name = "EPT"
+    bucket = BUCKET          # subclasses point these at another EPT dataset
+    ept_crs = EPT_CRS
 
     def __init__(self, states: Iterable[str], session: requests.Session | None = None,
                  timeout: int = 60, max_points: int | None = None,
@@ -68,7 +70,7 @@ class EPTSource(LidarSource):
             params = {"list-type": "2", "delimiter": "/"}
             if token:
                 params["continuation-token"] = token
-            r = self.session.get(BUCKET + "/", params=params, timeout=self.timeout)
+            r = self.session.get(self.bucket + "/", params=params, timeout=self.timeout)
             r.raise_for_status()
             projects += re.findall(r"<Prefix>([^<]+)/</Prefix>", r.text)
             m = re.search(r"<NextContinuationToken>([^<]+)</NextContinuationToken>", r.text)
@@ -87,8 +89,9 @@ class EPTSource(LidarSource):
         return r.json()
 
     def _aoi_3857(self, aoi: AOI):
+        """AOI bbox in the EPT's CRS (Web Mercator for the USGS bucket)."""
         x0, y0, x1, y1 = aoi.bounds_wgs84
-        tr = Transformer.from_crs("EPSG:4326", EPT_CRS, always_xy=True)
+        tr = Transformer.from_crs("EPSG:4326", self.ept_crs, always_xy=True)
         (ax0, ax1), (ay0, ay1) = tr.transform([x0, x1], [y0, y1])
         return min(ax0, ax1), min(ay0, ay1), max(ax0, ax1), max(ay0, ay1)
 
@@ -100,7 +103,7 @@ class EPTSource(LidarSource):
 
         def meta(name):
             try:
-                return name, self._get_json(f"{BUCKET}/{name}/ept.json")
+                return name, self._get_json(f"{self.bucket}/{name}/ept.json")
             except Exception:
                 return name, None
 
@@ -114,7 +117,7 @@ class EPTSource(LidarSource):
                     continue
                 cols.append(Collection(source=self.name, id=name, name=name,
                                        acquisition_date=_parse_date(name),
-                                       crs=EPT_CRS, extra={"ept": m}))
+                                       crs=self.ept_crs, extra={"ept": m}))
         cols.sort(key=lambda c: c.date_key, reverse=True)
         return cols
 
@@ -124,14 +127,16 @@ class EPTSource(LidarSource):
         if not self.max_points:
             return 64
         b = m["bounds"]
-        width_m = (b[3] - b[0]) * math.cos(math.radians(aoi.lat))   # 3857 -> m
+        width_m = b[3] - b[0]
+        if self.ept_crs == "EPSG:3857":                              # 3857 -> m
+            width_m *= math.cos(math.radians(aoi.lat))
         area = aoi.width_m * aoi.height_m
         spacing = 1.0 / math.sqrt(self.max_points / area)           # target, m
         return max(0, math.ceil(math.log2(width_m / (m["span"] * spacing))))
 
     def assets_for(self, collection: Collection, aoi: AOI) -> list[Asset]:
         m = collection.extra["ept"]
-        base = f"{BUCKET}/{collection.id}"
+        base = f"{self.bucket}/{collection.id}".rstrip("/")
         b = m["bounds"]
         size0 = b[3] - b[0]
         ax0, ay0, ax1, ay1 = self._aoi_3857(aoi)
@@ -154,5 +159,31 @@ class EPTSource(LidarSource):
                     files.append(key)      # subtree file (it lists this node too)
                 elif count > 0:
                     assets.append(Asset(url=f"{base}/ept-data/{key}.laz",
-                                        kind=KIND_EPT, crs=EPT_CRS))
+                                        kind=KIND_EPT, crs=self.ept_crs))
         return assets
+
+
+class SaoPauloSource(EPTSource):
+    """São Paulo city lidar (Prefeitura de São Paulo, Mapa 3D Digital da
+    Cidade, 2017) as one EPT on AWS Open Data (ept-m3dc-pmsp). Native CRS
+    SIRGAS 2000 / UTM 23S (EPSG:31983). Licence: GPL-3.0 per the registry."""
+
+    name = "SP"
+    bucket = "https://ept-m3dc-pmsp.s3.sa-east-1.amazonaws.com"
+    ept_crs = "EPSG:31983"
+    region = (-46.9, -24.1, -46.3, -23.3)
+
+    def __init__(self, session: requests.Session | None = None, timeout: int = 60,
+                 max_points: int | None = None, cache_dir: str | None = None):
+        super().__init__([], session=session, timeout=timeout,
+                         max_points=max_points, cache_dir=cache_dir)
+
+    def search(self, aoi: AOI) -> list[Collection]:
+        m = self._get_json(f"{self.bucket}/ept.json")
+        b = m.get("boundsConforming") or m["bounds"]
+        ax0, ay0, ax1, ay1 = self._aoi_3857(aoi)
+        if b[3] < ax0 or b[0] > ax1 or b[4] < ay0 or b[1] > ay1:
+            return []
+        return [Collection(source=self.name, id="", name="São Paulo M3DC 2017",
+                           acquisition_date=dt.date(2017, 12, 31), crs=self.ept_crs,
+                           extra={"ept": m})]

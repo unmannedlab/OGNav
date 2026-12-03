@@ -41,7 +41,7 @@ model input, predicts the traversability costmap and writes it as a
 georeferenced GeoTIFF and a NumPy array.
 
 ```
-GPS + extent ─┬─► aerial lidar   (US: downloaded · elsewhere: your LAS/LAZ) ─┐
+GPS + extent ─┬─► aerial lidar   (public: downloaded · otherwise: your LAS/LAZ)─┐
               ├─► satellite imagery (downloaded, worldwide)                  ├─► input raster ─► OGNav ─► costmap.tif / .npy
               └─► OpenStreetMap     (downloaded, worldwide)                  ─┘
 ```
@@ -89,21 +89,25 @@ with the command line can be opened under **Open a results folder**.
 authentication, so expose it only on trusted networks.
 
 ### Command line
-In the United States everything is downloaded:
+Where a public lidar source covers the area (see [Data sources](#data-sources):
+the US, Canada, much of western Europe, parts of Japan, New Zealand and
+more) everything is downloaded:
 ```bash
 ognav --lat 30.6115 --lon -96.4835 --extent 1000 --out rellis
 ```
-Elsewhere, public lidar is not available, so pass your own point cloud; the
-imagery and OpenStreetMap are still downloaded:
+Elsewhere, pass your own point cloud; the imagery and OpenStreetMap are
+still downloaded. [docs/lidar_manual_sources.md](docs/lidar_manual_sources.md)
+lists national portals where you can download lidar by hand (Scandinavia,
+Spain, more German states, Australia and others):
 ```bash
-ognav --lat 46.52 --lon 6.63 --extent 1000 --lidar tiles/*.laz --out site
+ognav --lat 59.33 --lon 18.06 --extent 1000 --lidar tiles/*.laz --out site
 ognav --lidar survey.laz --out site          # area taken from the files
 ```
 
 | Option | |
 |---|---|
 | `--resolution 2.0` | Meters per cell |
-| `--lidar-source ept` | Lidar source: `usgs`, `tx`, `ept`, `pc` (default: the newest available) |
+| `--lidar-source ept` | Lidar source(s), comma separated: `usgs`, `tx`, `ept`, `pc`, `noaa`, `ca`, `fr`, `ch`, `nrw`, `bb`, `ahn`, `lu`, `vl`, `pl`, `ea`, `scot`, `jp`, `sp`, `ot` (default: the newest available) |
 | `--lidar-epsg CODE` | CRS of lidar files that carry none |
 | `--image FILE.tif`, `--osm FILE.gpkg` | Use your own imagery or OpenStreetMap |
 | `--no-osm` | Do not use OpenStreetMap |
@@ -144,14 +148,33 @@ the model was trained with; use `elevation` for the terrain itself.
 | | [TxGIO](https://geographic.texas.gov/) StratMap | Texas, newest |
 | | USGS 3DEP on AWS (`usgs-lidar-public`, EPT) | US, fast, ~1–2 years behind |
 | | USGS 3DEP on Microsoft Planetary Computer (COPC) | US, fast, up to 2022 |
+| | [NOAA Digital Coast](https://coast.noaa.gov/digitalcoast/) coastal lidar (COPC on AWS) | US coasts and Great Lakes |
+| | [NRCan CanElevation](https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947) (COPC) | Canada |
+| | [IGN LiDAR HD](https://geoservices.ign.fr/lidarhd) (COPC) | France |
+| | [swisstopo swissSURFACE3D](https://www.swisstopo.admin.ch/en/height-model-swisssurface3d) | Switzerland |
+| | [Geobasis NRW 3D-Messdaten](https://www.opengeodata.nrw.de/produkte/geobasis/hm/3dm_l_las/) | Germany: North Rhine-Westphalia |
+| | [LGB Laserscandaten](https://data.geobasis-bb.de/geobasis/daten/als/laz/) | Germany: Brandenburg |
+| | [AHN](https://www.ahn.nl/) (COPC, Het Waterschapshuis) | Netherlands |
+| | [Lidar 2024](https://data.public.lu/fr/datasets/lidar-2024-releve-3d-du-territoire-luxembourgeois/) (data.public.lu) | Luxembourg |
+| | [DHMV Open LiDAR](https://remotesensing.vlaanderen.be/apps/openlidar/) | Belgium: Flanders |
+| | [GUGiK lidar](https://www.geoportal.gov.pl/en/data/lidar-measurements-lidar) | Poland |
+| | [Environment Agency survey](https://environment.data.gov.uk/survey) | England |
+| | [Scottish Remote Sensing Portal](https://remotesensingdata.gov.scot/) (AWS) | Scotland |
+| | [Japan point clouds](https://registry.opendata.aws/japan_pointcloud/) (AWS) | Japan: prefectures published so far, Kanagawa |
+| | [São Paulo M3DC](https://registry.opendata.aws/pmsp-lidar/) (EPT on AWS) | São Paulo city |
+| | [OpenTopography](https://opentopography.org/) (bulk point clouds) | New Zealand, research sites worldwide |
+| | your own LAS/LAZ ([where to download by hand](docs/lidar_manual_sources.md)) | anywhere |
 | Satellite imagery | Esri World Imagery | Worldwide |
 | Vector map | OpenStreetMap (Overpass API) | Worldwide |
 
-Lidar sources are tried newest first, falling back to the next on failure; the
+Only the sources whose region contains the area are queried. Lidar sources
+are tried newest first, falling back to the next on failure; the
 point cloud is cropped to the area, reprojected to UTM and thinned to
 `--max-points` (40M). The USGS file server currently limits download speed
 (~0.1 MB/s, about 10 minutes per tile); `--lidar-source ept` takes seconds
-for a 1 km area when data a year or two older is acceptable.
+for a 1 km area when data a year or two older is acceptable. England's survey server builds each
+5 km tile on request and is similarly slow (tens of minutes per tile); other
+national sources take seconds to a few minutes for a 1 km area.
 
 Map data © OpenStreetMap contributors (ODbL). Imagery © Esri and its
 providers; check the Esri terms of use for your application.

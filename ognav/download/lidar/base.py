@@ -48,6 +48,9 @@ class Asset:
     footprint: Optional[BaseGeometry] = None   # EPSG:4326, if known
     size_bytes: Optional[int] = None
     crs: Optional[str] = None        # CRS if the file header lacks one (EPT nodes)
+    # For a large remote zip: only these members are fetched (HTTP range
+    # reads of the zip directory and those entries), not the whole archive.
+    members: Optional[list[str]] = None
 
     @property
     def is_archive(self) -> bool:

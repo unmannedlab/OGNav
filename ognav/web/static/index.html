@@ -35,7 +35,7 @@
           <details>
             <summary>Options</summary>
             <label>Lidar files on this machine
-              <textarea id="lidar" rows="2" placeholder="/data/site/*.laz (required outside the US)"></textarea></label>
+              <textarea id="lidar" rows="2" placeholder="/data/site/*.laz (required where no public lidar exists)"></textarea></label>
             <div class="row">
               <label>Lidar EPSG<input id="lidar_epsg" type="number" placeholder="from file"></label>
               <label>Lidar source
@@ -45,6 +45,21 @@
                   <option value="usgs">USGS</option>
                   <option value="tx">TxGIO (Texas)</option>
                   <option value="pc">Planetary Computer</option>
+                  <option value="noaa">NOAA coastal (US)</option>
+                  <option value="ca">NRCan CanElevation (Canada)</option>
+                  <option value="fr">IGN LiDAR HD (France)</option>
+                  <option value="ch">swisstopo (Switzerland)</option>
+                  <option value="nrw">Geobasis NRW (Germany)</option>
+                  <option value="bb">LGB Brandenburg (Germany)</option>
+                  <option value="ahn">AHN (Netherlands)</option>
+                  <option value="lu">Luxembourg</option>
+                  <option value="vl">DHMV (Flanders)</option>
+                  <option value="pl">GUGiK (Poland)</option>
+                  <option value="ea">Environment Agency (England)</option>
+                  <option value="scot">Scottish lidar</option>
+                  <option value="jp">Japan point clouds</option>
+                  <option value="sp">São Paulo</option>
+                  <option value="ot">OpenTopography</option>
                 </select></label>
             </div>
             <div class="row">

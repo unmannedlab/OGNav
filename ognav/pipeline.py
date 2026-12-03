@@ -2,7 +2,10 @@
 
     sources (lidar, imagery, OSM) -> input raster -> OGNav model -> costmap
 
-US lidar is downloaded automatically; elsewhere pass your own LAS/LAZ.
+Public lidar is downloaded automatically where a source covers the area
+(US, Canada, much of western Europe, parts of Japan, New Zealand, ...; see
+ognav/download/lidar/registry.py); otherwise pass your own LAS/LAZ
+(docs/lidar_manual_sources.md lists portals to download it by hand).
 Satellite imagery (ESRI World Imagery) and OpenStreetMap are downloaded for
 any location. Everything is cached in <out_dir>/sources, so re-running
 resumes and skips what is already there.
@@ -18,7 +21,10 @@ from pyproj import Transformer
 from ognav import __version__
 from ognav.download.lidar.aoi import AOI
 
-SOURCE_NAMES = {'usgs': 'USGS', 'tx': 'TX', 'ept': 'EPT', 'pc': 'PC'}
+SOURCE_NAMES = {'usgs': 'USGS', 'tx': 'TX', 'ept': 'EPT', 'pc': 'PC', 'ot': 'OT',
+                'ca': 'CA', 'noaa': 'NOAA', 'bb': 'BB', 'fr': 'FR', 'ch': 'CH', 'nrw': 'NRW', 'ahn': 'AHN',
+                'lu': 'LU', 'vl': 'VL', 'pl': 'PL', 'ea': 'EA', 'scot': 'SCOT', 'jp': 'JP',
+                'sp': 'SP'}
 
 
 class NoLidarError(RuntimeError):
@@ -39,7 +45,7 @@ def aoi_corners(lat, lon, extent):
 # Lidar
 # ---------------------------------------------------------------------- #
 def download_lidar(aoi, out_laz, work, sources='auto', max_points=None, log=print):
-    """Newest public lidar covering the AOI (US only), cropped to it."""
+    """Newest public lidar covering the AOI, cropped to it."""
     from ognav.download.lidar import crop
     from ognav.download.lidar.base import make_session
     from ognav.download.lidar.pipeline import ranked
@@ -52,7 +58,7 @@ def download_lidar(aoi, out_laz, work, sources='auto', max_points=None, log=prin
     candidates = ranked(aoi, srcs)
     if not candidates:
         raise NoLidarError(
-            "no public lidar covers this location (automatic lidar is US only); "
+            "no public lidar covers this location; "
             "pass your own point cloud with --lidar")
     for c in candidates:                       # newest first, fall back on failure
         col = c.collection
@@ -116,8 +122,8 @@ def run(lat=None, lon=None, extent=None, out_dir='ognav_output', lidar=None,
         inputs_only=False, weights=None, log=print, on_stage=None):
     """Build the costmap for a square AOI and write it to out_dir.
 
-    lidar: list of LAS/LAZ files (required outside the US). Without lat/lon
-    the AOI is the extent of these files. on_stage(name, info) is called as
+    lidar: list of LAS/LAZ files (required where no public lidar covers the
+    area). Without lat/lon the AOI is the extent of these files. on_stage(name, info) is called as
     steps finish: aoi, imagery, osm, lidar, inputs, model, done.
     """
     stage = on_stage or (lambda name, info=None: None)

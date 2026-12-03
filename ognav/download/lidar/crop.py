@@ -19,6 +19,7 @@ Deps:  pip install "laspy[lazrs]" numpy pyproj requests
 
 from __future__ import annotations
 
+import io
 import os
 import re
 import tempfile
@@ -38,6 +39,9 @@ from .base import Asset, KIND_COPC, KIND_EPT, make_session
 CHUNK = 2_000_000        # points per streamed chunk
 OUT_SCALE = 0.001        # 1 mm; safe int32 range for AOI-sized outputs
 RETRY_WAITS = (10, 20, 40, 80)   # seconds between download retries
+# Hosts that build files on request and sometimes answer 404 meanwhile
+# (England's survey tiles: about 1 request in 12), so 404 is retried there.
+TRANSIENT_404_HOSTS = {"environment.data.gov.uk"}
 
 # the costmap only reads x/y/z, intensity and classification, so the
 # output keeps just those (LAS 1.4 point format 6). Holding every dimension
@@ -53,8 +57,14 @@ def _download(url: str, dest_dir: str, session: requests.Session) -> str:
     path = urlparse(url).path
     fname = os.path.basename(path)
     if re.fullmatch(r"\d+-\d+-\d+-\d+\.laz", fname):
-        # EPT octree nodes share names across projects
-        fname = path.strip("/").split("/")[-3] + "_" + fname
+        # EPT octree nodes share names across projects; an EPT at a bucket
+        # root (no project folder) is named after its host
+        parts = path.strip("/").split("/")
+        fname = (parts[-3] if len(parts) >= 3 else urlparse(url).hostname) + "_" + fname
+    elif "." not in fname:
+        # no extension (England: .../<product>/<year>/<res>/<tile>), so the
+        # tile id alone would collide across products and years
+        fname = "_".join(path.strip("/").split("/")[-4:])
     dest = os.path.join(dest_dir, fname)
     if os.path.exists(dest) and os.path.getsize(dest) > 0:
         return dest
@@ -63,6 +73,8 @@ def _download(url: str, dest_dir: str, session: requests.Session) -> str:
     # off and retry before letting the caller fall back to another source.
     # A partial .part (interrupted run or dropped connection) is resumed with
     # an HTTP Range request instead of starting over.
+    retry = set(RETRY_STATUS) | ({404} if urlparse(url).hostname in TRANSIENT_404_HOSTS
+                            else set())
     for attempt in range(len(RETRY_WAITS) + 1):
         have = os.path.getsize(tmp) if os.path.exists(tmp) else 0
         headers = {"Range": f"bytes={have}-"} if have else {}
@@ -70,7 +82,7 @@ def _download(url: str, dest_dir: str, session: requests.Session) -> str:
             with session.get(url, stream=True, timeout=300, headers=headers) as r:
                 if r.status_code == 416 and have:
                     break           # nothing left to fetch: .part is complete
-                if r.status_code in RETRY_STATUS and attempt < len(RETRY_WAITS):
+                if r.status_code in retry and attempt < len(RETRY_WAITS):
                     wait = retry_after(r, RETRY_WAITS[attempt])
                     print(f"  HTTP {r.status_code} for {fname}; retrying in {wait} s")
                     time.sleep(wait)
@@ -96,9 +108,98 @@ def _download(url: str, dest_dir: str, session: requests.Session) -> str:
     return dest
 
 
+class _HTTPRangeFile(io.RawIOBase):
+    """Seekable read-only view of a remote file through HTTP Range requests,
+    so zipfile can read one member of a multi-GB archive."""
+
+    def __init__(self, url: str, session: requests.Session, block: int = 8 << 20):
+        self.url, self.session, self.block = url, session, block
+        r = session.get(url, headers={"Range": "bytes=0-0"}, timeout=120,
+                        allow_redirects=True)
+        r.raise_for_status()
+        if r.status_code != 206:
+            raise OSError(f"{url}: server ignores Range requests")
+        self.url = r.url                       # follow redirects once
+        self.size = int(r.headers["Content-Range"].rsplit("/", 1)[1])
+        self.pos, self._buf, self._buf_at = 0, b"", -1
+
+    def readable(self):
+        return True
+
+    def seekable(self):
+        return True
+
+    def tell(self):
+        return self.pos
+
+    def seek(self, off, whence=0):
+        self.pos = {0: off, 1: self.pos + off, 2: self.size + off}[whence]
+        return self.pos
+
+    def _fetch(self, start, end):
+        for attempt in range(len(RETRY_WAITS) + 1):
+            r = self.session.get(self.url, headers={"Range": f"bytes={start}-{end}"},
+                                 timeout=300)
+            if r.status_code in RETRY_STATUS and attempt < len(RETRY_WAITS):
+                time.sleep(retry_after(r, RETRY_WAITS[attempt]))
+                continue
+            r.raise_for_status()
+            return r.content
+
+    def read(self, n=-1):
+        if n is None or n < 0:
+            n = self.size - self.pos
+        n = min(n, self.size - self.pos)
+        if n <= 0:
+            return b""
+        b0 = self._buf_at
+        if not (b0 >= 0 and b0 <= self.pos and self.pos + n <= b0 + len(self._buf)):
+            start = self.pos
+            self._buf = self._fetch(start, min(self.size, start + max(n, self.block)) - 1)
+            self._buf_at = start
+        i = self.pos - self._buf_at
+        out = self._buf[i:i + n]
+        self.pos += len(out)
+        return out
+
+    def readinto(self, b):
+        data = self.read(len(b))
+        b[:len(data)] = data
+        return len(data)
+
+
+def _download_members(url: str, members: list[str], dest_dir: str,
+                      session: requests.Session) -> list[str]:
+    """Fetch only `members` of a remote zip (cached by member name)."""
+    out, todo = [], []
+    for m in members:
+        dest = os.path.join(dest_dir, os.path.basename(m))
+        if os.path.exists(dest) and os.path.getsize(dest) > 0:
+            out.append(dest)
+        else:
+            todo.append(m)
+    if todo:
+        with zipfile.ZipFile(_HTTPRangeFile(url, session)) as z:
+            names = {os.path.basename(n): n for n in z.namelist()}
+            for m in todo:
+                name = names.get(os.path.basename(m))
+                if name is None:
+                    print(f"  {m}: not in {os.path.basename(url)}; skipped")
+                    continue
+                dest = os.path.join(dest_dir, os.path.basename(m))
+                print(f"  fetching {os.path.basename(m)} from {os.path.basename(url)}")
+                with z.open(name) as src, open(dest + ".part", "wb") as f:
+                    while chunk := src.read(8 << 20):
+                        f.write(chunk)
+                os.replace(dest + ".part", dest)
+                out.append(dest)
+    return out
+
+
 def _extract_points(path: str, work: str) -> list[str]:
-    """Return .las/.laz paths, extracting from a .zip if needed."""
-    if not path.lower().endswith(".zip"):
+    """Return .las/.laz paths, extracting from a zip if needed (recognised by
+    content: some servers send zips without a .zip name)."""
+    if path.lower().endswith((".las", ".laz")) or not zipfile.is_zipfile(path):
         return [path]
     out = []
     with zipfile.ZipFile(path) as z:
@@ -160,8 +261,11 @@ def _tiles(assets, aoi, dl_dir, work, session, in_srs):
                 name = os.path.basename(urlparse(asset.url).path)
                 yield name, rd.header, src_crs, [rd.query(bounds=b)]
             continue
-        local = _download(asset.url, dl_dir, session)
-        for path in _extract_points(local, work):
+        if asset.members:
+            paths = _download_members(asset.url, asset.members, dl_dir, session)
+        else:
+            paths = _extract_points(_download(asset.url, dl_dir, session), work)
+        for path in paths:
             with laspy.open(path) as f:
                 yield (os.path.basename(path), f.header,
                        _src_crs(f.header, asset.crs or in_srs), f.chunk_iterator(CHUNK))
