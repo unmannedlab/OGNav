@@ -23,7 +23,8 @@ from ognav.web import render
 
 STATIC = os.path.join(os.path.dirname(__file__), 'static')
 DOWNLOADS = ['costmap.tif', 'costmap.npy', 'terrain_costmap.tif', 'terrain_costmap.npy',
-             'costmap.png', 'inputs.tif', 'inputs.npy', 'metadata.json']
+             'costmap.png', 'inputs.tif', 'inputs.npy', 'elevation.tif', 'elevation.npy',
+             'metadata.json']
 RUN_NAME = re.compile(r'^[A-Za-z0-9_.\-]+$')
 _RENDERED = {}          # (run_dir, layer, file mtime) -> (png, info)
 

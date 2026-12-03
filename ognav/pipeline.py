@@ -171,8 +171,8 @@ def run(lat=None, lon=None, extent=None, out_dir='ognav_output', lidar=None,
 
     osm_path = gpkg if os.path.exists(gpkg) and not no_osm else None
     log(f"inputs: rasterizing at {resolution} m/cell")
-    input_map, image_pil, frame = build_inputs(laz, tif, osm_path, epsg, resolution)
-    for p in save_inputs(out_dir, frame, epsg, input_map):
+    input_map, image_pil, frame, elevation = build_inputs(laz, tif, osm_path, epsg, resolution)
+    for p in save_inputs(out_dir, frame, epsg, input_map, elevation):
         log(f"wrote {p}")
     stage('inputs', list(frame.shape))
     if max(frame.shape) > 1280:

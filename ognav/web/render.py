@@ -18,7 +18,7 @@ OSM_COLORS = {1: (255, 152, 0), 3: (220, 40, 40), 5: (30, 120, 255)}  # track, b
 # name: (file in run dir, band(s), colormap, value range or None for 2-98 %, label, unit)
 LAYERS = {
     'satellite':       ('sources/image.tif', (1, 2, 3), 'rgb', None, 'Satellite image', ''),
-    'height':          ('inputs.tif', 1, 'terrain', None, 'Height', 'm'),
+    'height':          ('elevation.tif', 1, 'terrain', None, 'Elevation', 'm'),
     'slope':           ('inputs.tif', 2, 'magma', (0.0, 0.7), 'Slope', 'rad'),
     'intensity':       ('inputs.tif', 3, 'gray', None, 'Lidar intensity', ''),
     'osm':             ('inputs.tif', 4, 'osm', None, 'OpenStreetMap', ''),
@@ -88,13 +88,14 @@ def render(run_dir, name):
         rng = (0.0, 0.0)
     else:
         rgba, rng = _colorize(arr[0], cmap, vrange)
+    empty = not (rgba[..., 3] > 0).any()
     buf = io.BytesIO()
     Image.fromarray(rgba, 'RGBA').save(buf, format='PNG')
     to_ll = Transformer.from_crs('EPSG:3857', 'EPSG:4326', always_xy=True)
     w, s = to_ll.transform(x0, y0)
     e, n = to_ll.transform(x1, y1)
     return buf.getvalue(), dict(name=name, label=label, unit=unit, cmap=cmap,
-                                range=rng, bounds=[[s, w], [n, e]])
+                                range=rng, bounds=[[s, w], [n, e]], empty=empty)
 
 
 def values_at(run_dir, lat, lon):

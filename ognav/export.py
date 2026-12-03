@@ -39,9 +39,13 @@ def _both(out_dir, name, arr, frame, epsg, bands=None):
     return [os.path.join(out_dir, name + '.tif'), os.path.join(out_dir, name + '.npy')]
 
 
-def save_inputs(out_dir, frame, epsg, input_map):
+def save_inputs(out_dir, frame, epsg, input_map, elevation=None):
+    """Model input raster, plus the true elevation (m, NaN = no returns)."""
     os.makedirs(out_dir, exist_ok=True)
-    return _both(out_dir, 'inputs', input_map, frame, epsg, INPUT_BANDS)
+    written = _both(out_dir, 'inputs', input_map, frame, epsg, INPUT_BANDS)
+    if elevation is not None:
+        written += _both(out_dir, 'elevation', elevation, frame, epsg, ['elevation_m'])
+    return written
 
 
 def save_costmaps(out_dir, frame, epsg, costmap, terrain, meta):

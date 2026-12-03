@@ -35,12 +35,14 @@ def load_points(path, utm_epsg, src_epsg=None):
 
 
 def build_inputs(lidar_path, image_path, osm_path, utm_epsg, resolution):
-    """-> (input_map (H,W,4), image (PIL, same frame), GridFrame)."""
+    """-> (input_map (H,W,4), image (PIL, same frame), GridFrame, elevation (H,W))."""
     points = load_points(lidar_path, utm_epsg)
-    input_map, frame = input_gen.height_profile(points, resolution, utm_epsg, osm_path)
-    if isinstance(input_map, str):
+    out = input_gen.height_profile(points, resolution, utm_epsg, osm_path,
+                                   return_elevation=True)
+    if isinstance(out[0], str):
         raise RuntimeError("point cloud could not be processed")
-    return input_map, warp_tiff_to_frame(image_path, frame, utm_epsg), frame
+    input_map, frame, elevation = out
+    return input_map, warp_tiff_to_frame(image_path, frame, utm_epsg), frame, elevation
 
 
 def warp_tiff_to_frame(image_path, grid_frame, target_crs):

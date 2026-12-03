@@ -14,7 +14,7 @@ const STAGES = [
   ['done', 'Outputs saved'],
 ];
 const INPUT_LAYERS = [
-  ['satellite', 'Satellite image'], ['height', 'Height'], ['slope', 'Slope'],
+  ['satellite', 'Satellite image'], ['height', 'Elevation'], ['slope', 'Slope'],
   ['intensity', 'Lidar intensity'], ['osm', 'OpenStreetMap'],
 ];
 const COSTMAP_LAYERS = [['costmap', 'Cost (with OSM)'], ['terrain_costmap', 'Terrain cost (model)']];
@@ -205,6 +205,9 @@ function fmt(x) {
 }
 function legendHtml(info) {
   if (info.cmap === 'rgb') return '';
+  if (info.cmap === 'osm' && info.empty) {
+    return '<div class="muted">No tracks, buildings or water in OpenStreetMap here.</div>';
+  }
   if (info.cmap === 'osm') {
     return OSM_LEGEND.map(([c, l]) => `<div><span class="swatch" style="background:${c}"></span>${l}</div>`).join('');
   }

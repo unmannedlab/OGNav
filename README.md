@@ -89,7 +89,8 @@ area, with the same grid):
 | `costmap.tif` / `.npy` | Traversability cost in [0, 1] (1 = hard), with OSM overrides: tracks cheap, buildings and water expensive |
 | `terrain_costmap.tif` / `.npy` | Model output before the OSM overrides |
 | `costmap.png` | Preview (green = cheap, red = expensive) |
-| `inputs.tif` / `.npy` | Model input: height (m), slope (rad), lidar intensity, OSM class |
+| `inputs.tif` / `.npy` | Model input: height (m; flat depressions are raised by the median height, as in training), slope (rad), lidar intensity, OSM class |
+| `elevation.tif` / `.npy` | Mean elevation of the lidar returns per cell (m), NaN where there are none |
 | `metadata.json` | CRS, transform, bounds, resolution, data sources |
 | `sources/` | Downloaded data (cached: re-running reuses it) |
 

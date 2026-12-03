@@ -47,7 +47,7 @@ def pc2voxel(pc_color, cmap_res):
 # ---------------------------------------------------------------------- #
 # Main entry point
 # ---------------------------------------------------------------------- #
-def height_profile(point_org, cmap_res, epsg_code, osm_file):
+def height_profile(point_org, cmap_res, epsg_code, osm_file, return_elevation=False):
     """Rasterize a UTM point cloud into the 4-channel model input.
 
     Parameters
@@ -63,8 +63,10 @@ def height_profile(point_org, cmap_res, epsg_code, osm_file):
     (cat, frame) where
         cat   : (H, W, 4) float32 [height, slope, intensity, OSM], north-up
         frame : GridFrame — the shared georeference for everything downstream
-    Returns ('False', None) if the cloud could not be processed
-    (kept for backward compatibility with existing callers).
+    Returns ('False', None) if the cloud could not be processed.
+    With return_elevation, also the true mean elevation per cell (m, NaN
+    where there are no returns): the height channel encodes depressions
+    for the model (see below), so it is not a plain elevation map.
     """
     pts = np.asarray(point_org, dtype=np.float64).copy()
 
@@ -122,7 +124,10 @@ def height_profile(point_org, cmap_res, epsg_code, osm_file):
     # Same intensity inversion as before.
     intensity_map = np.abs(intensity_map - float(np.max(intensity_map)))
 
-    # Negative obstacle handling (unchanged behavior, on observed cells).
+    elevation = np.where(observed, height_map, np.nan).astype(np.float32)
+
+    # Negative obstacles (as trained): flat cells below the median flat
+    # height get the median added, so depressions stand out to the model.
     plain = observed & (slope_map < 0.1)
     if np.any(plain):
         median_height = float(np.median(height_map[plain]))
@@ -141,4 +146,4 @@ def height_profile(point_org, cmap_res, epsg_code, osm_file):
     cat[:, :, 2] = intensity_map
     cat[:, :, 3] = semantic.astype(np.float32)
 
-    return cat, frame
+    return (cat, frame, elevation) if return_elevation else (cat, frame)
