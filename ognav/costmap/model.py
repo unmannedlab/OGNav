@@ -286,12 +286,12 @@ class GoalEncoder(nn.Module):
 # -------------------------
 
 class BalancedFusionCostmapNet(nn.Module):
-    """
-    Key change vs your original:
-      - DINO features are NOT upsampled to 1024 early.
-      - We produce DINO features at fusion resolution (default 256x256).
-      - Fuse + run heads at fusion resolution.
-      - Upsample final logits to 1024 for loss/visualization.
+    """OGNav costmap network.
+
+    A lidar raster encoder (height, slope, intensity, OSM) and a DINOv3
+    satellite-feature FPN encoder are fused at 1/4 of the input resolution
+    (256x256 for 1024 input); the heads run there and are upsampled. Outputs
+    path logits for given start/goal maps (training) and a traversability map.
     """
     def __init__(
         self,
