@@ -169,10 +169,14 @@ the DINOv3 backbone is subject to Meta's DINOv3 license.
 
 ## Citation
 ```bibtex
-@article{viswanath2026ognav,
-  title   = {Learning Traversability for Long Horizon Off-Road Navigation},
-  author  = {Viswanath, Kasi and Gregory, Jason M. and Kolhe, Shaunak and Saripalli, Srikanth},
-  journal = {arXiv preprint arXiv:2607.23743},
-  year    = {2026}
-}
+@ARTICLE{11753949,
+  author={Viswanath, Kasi and Gregory, Jason M. and Kolhe, Shaunak and Saripalli, Srikanth},
+  journal={IEEE Robotics and Automation Letters}, 
+  title={Learning Traversability for Long Horizon Off-Road Navigation}, 
+  year={2026},
+  volume={11},
+  number={12},
+  pages={14252-14259},
+  keywords={Roads;Laser radar;Learning (artificial intelligence);Modeling;Trajectory;Distance measurement;Navigation;Costing;Satellites;Conferences;Field robots;learning from demonstration;data sets for robot learning},
+  doi={10.1109/LRA.2026.3747599}}
 ```
