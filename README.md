@@ -1,6 +1,6 @@
 <div align="center">
 
-# OGNav
+# OGNav: Off-road Global Navigation
 
 ### Learning Traversability for Long Horizon Off-Road Navigation
 
