@@ -25,6 +25,16 @@ class NoLidarError(RuntimeError):
     pass
 
 
+def aoi_corners(lat, lon, extent):
+    """Corners (lat, lon) of the square AOI, which is square in its UTM zone
+    and therefore turned by the grid convergence on a north-up web map."""
+    aoi = AOI.from_center(lon, lat, extent)
+    x0, y0, x1, y1 = aoi.bounds_proj
+    lons, lats = Transformer.from_crs(aoi.target_crs, "EPSG:4326", always_xy=True).transform(
+        [x0, x1, x1, x0], [y0, y0, y1, y1])
+    return [[la, lo] for la, lo in zip(lats, lons)]
+
+
 # ---------------------------------------------------------------------- #
 # Lidar
 # ---------------------------------------------------------------------- #
@@ -130,7 +140,8 @@ def run(lat=None, lon=None, extent=None, out_dir='ognav_output', lidar=None,
     os.makedirs(src, exist_ok=True)
     log(f"AOI: ({lat:.6f}, {lon:.6f}), {extent:.0f} m square, EPSG:{epsg}")
     stage('aoi', dict(lat=lat, lon=lon, extent=extent, epsg=epsg,
-                      bounds_wgs84=list(aoi.bounds_wgs84)))
+                      bounds_wgs84=list(aoi.bounds_wgs84),
+                      corners=aoi_corners(lat, lon, extent)))
 
     laz = os.path.join(src, 'lidar.laz')
     lidar_info_path = os.path.join(src, 'lidar.json')

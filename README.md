@@ -83,8 +83,9 @@ costmap = result["costmap"]          # (H, W) float32, 0 = easy, 1 = hard
 ```
 
 ## Outputs
-Written to `--out` (all rasters are north-up, in the WGS84 UTM zone of the
-area, with the same grid):
+Written to `--out` (all rasters share one grid, north-up in the WGS84 UTM
+zone of the area; on a web map the area appears turned by the UTM grid
+convergence, up to ~3° near zone edges):
 
 | File | |
 |---|---|

@@ -203,6 +203,10 @@ def make_handler(app):
                 if parts[:2] == ['api', 'job']:
                     job = app.job
                     return self._send(dict(run=job.run, finished=job.finished) if job else {})
+                if parts[:2] == ['api', 'aoi']:
+                    from ognav.pipeline import aoi_corners
+                    return self._send(aoi_corners(float(q['lat'][0]), float(q['lon'][0]),
+                                                  float(q['extent'][0])))
                 if parts[:2] == ['api', 'events']:
                     return self._events(int(q.get('from', ['0'])[0]))
                 if parts[:2] == ['api', 'runs'] and len(parts) >= 4:

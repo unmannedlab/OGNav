@@ -95,21 +95,29 @@ const views = {
 };
 let aoiRect = null;
 
-function aoiBounds(lat, lon, extent) {
+function aoiBounds(lat, lon, extent) {         // approximate corners, north-up
   const dLat = extent / 2 / 111320;
   const dLon = extent / 2 / (111320 * Math.cos(lat * Math.PI / 180));
-  return [[lat - dLat, lon - dLon], [lat + dLat, lon + dLon]];
+  return [[lat - dLat, lon - dLon], [lat - dLat, lon + dLon],
+          [lat + dLat, lon + dLon], [lat + dLat, lon - dLon]];
 }
-function drawAoi(bounds, fit) {
+// The area is a square on its UTM grid, so it is slightly turned on this
+// north-up map (grid convergence); the server gives its exact corners.
+function drawAoi(corners, fit) {
   const m = views.inputs.map;
-  if (aoiRect) aoiRect.setBounds(bounds);
-  else aoiRect = L.rectangle(bounds, { color: '#ffd54f', weight: 2, fill: false, dashArray: '6 4' }).addTo(m);
-  if (fit) m.fitBounds(bounds, { padding: [30, 30] });
+  if (aoiRect) aoiRect.setLatLngs(corners);
+  else aoiRect = L.polygon(corners, { color: '#ffd54f', weight: 2, fill: false, dashArray: '6 4' }).addTo(m);
+  if (fit) m.fitBounds(aoiRect.getBounds(), { padding: [30, 30] });
 }
-function aoiFromForm(fit) {
+async function aoiFromForm(fit) {
   const lat = parseFloat($('lat').value), lon = parseFloat($('lon').value);
   const ext = parseFloat($('extent').value);
-  if (Number.isFinite(lat) && Number.isFinite(lon) && ext > 0) drawAoi(aoiBounds(lat, lon, ext), fit);
+  if (!(Number.isFinite(lat) && Number.isFinite(lon) && ext > 0)) return;
+  drawAoi(aoiBounds(lat, lon, ext), fit);              // immediate, north-up
+  try {
+    const res = await fetch(`/api/aoi?lat=${lat}&lon=${lon}&extent=${ext}`);
+    if (res.ok) drawAoi(await res.json(), false);      // exact UTM square
+  } catch (e) { /* keep the approximate box */ }
 }
 ['lat', 'lon', 'extent'].forEach((id) => $(id).addEventListener('change', () => aoiFromForm(true)));
 // ---------------------------------------------------------- draw a box
@@ -297,7 +305,7 @@ function handleEvent(ev) {
       case 'aoi':
         setStage('aoi', 'done', `${Math.round(info.extent)} m`);
         ['lidar', 'imagery', 'osm'].forEach((k) => setStage(k, 'running'));
-        drawAoi([[info.bounds_wgs84[1], info.bounds_wgs84[0]], [info.bounds_wgs84[3], info.bounds_wgs84[2]]], true);
+        drawAoi(info.corners, true);
         break;
       case 'imagery':
         setStage('imagery', 'done');

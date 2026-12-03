@@ -23,10 +23,9 @@ class DINOv3SATFeatureExtractor(nn.Module):
 
         print(f"Loading DINOv3-SAT model: {model_name}")
         self.processor = AutoImageProcessor.from_pretrained(model_name)
-        # Pin the whole model to the requested GPU: "auto" would spread it over
-        # GPUs or silently offload layers to the CPU when the GPU is short.
-        self.model = AutoModel.from_pretrained(
-            model_name, device_map={"": str(device)} if str(device).startswith("cuda") else None)
+        # Load, then move the whole model to the device (no device_map, which
+        # would need the accelerate package).
+        self.model = AutoModel.from_pretrained(model_name).to(device)
 
         self.model_name = model_name
         self.patch_size = patch_size
