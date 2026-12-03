@@ -57,7 +57,22 @@ Other options:
 | `--device cuda:1` | `auto` (default), `cpu`, `cuda`, ... |
 | `--inputs-only` | Stop after building the input raster (no GPU needed) |
 
-Python:
+### Web interface
+```bash
+ognav-web            # then open http://localhost:8000
+```
+Enter the latitude, longitude and extent (or click the map), then
+**Generate costmap**. The progress panel shows each step and the live log;
+the **Inputs** tab shows the satellite image, height, slope, intensity and
+OSM rasters as they become ready, and the **Costmap** tab the result over
+satellite imagery with downloads. Click a raster for its values at that
+point. Runs are kept in `ognav_runs/` (one folder per area) and can be
+reopened from the list or with `http://localhost:8000/?run=<name>`.
+Options: `--port`, `--runs <folder>`, `--host 0.0.0.0` to reach it from other
+machines (no authentication: use on trusted networks only). Lidar files for
+areas outside the US are given as paths on the machine running the server.
+
+### Python
 ```python
 from ognav.pipeline import run
 result = run(lat=30.6115, lon=-96.4835, extent=1000, out_dir="rellis")

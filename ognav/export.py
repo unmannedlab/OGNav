@@ -33,22 +33,25 @@ def write_preview(path, costmap):
     Image.fromarray((rgb * 255).astype(np.uint8)).save(path)
 
 
-def save_outputs(out_dir, frame, epsg, input_map, costmap, terrain, meta):
+def _both(out_dir, name, arr, frame, epsg, bands=None):
+    np.save(os.path.join(out_dir, name + '.npy'), np.asarray(arr, dtype=np.float32))
+    write_geotiff(os.path.join(out_dir, name + '.tif'), arr, frame, epsg, bands)
+    return [os.path.join(out_dir, name + '.tif'), os.path.join(out_dir, name + '.npy')]
+
+
+def save_inputs(out_dir, frame, epsg, input_map):
     os.makedirs(out_dir, exist_ok=True)
+    return _both(out_dir, 'inputs', input_map, frame, epsg, INPUT_BANDS)
+
+
+def save_costmaps(out_dir, frame, epsg, costmap, terrain, meta):
+    """Costmaps (if any) + metadata.json. Returns the paths written."""
     written = []
-
-    def both(name, arr, bands=None):
-        np.save(os.path.join(out_dir, name + '.npy'), np.asarray(arr, dtype=np.float32))
-        write_geotiff(os.path.join(out_dir, name + '.tif'), arr, frame, epsg, bands)
-        written.extend([name + '.tif', name + '.npy'])
-
-    both('inputs', input_map, INPUT_BANDS)
     if costmap is not None:
-        both('costmap', costmap, ['cost'])
-        both('terrain_costmap', terrain, ['cost'])
+        written += _both(out_dir, 'costmap', costmap, frame, epsg, ['cost'])
+        written += _both(out_dir, 'terrain_costmap', terrain, frame, epsg, ['cost'])
         write_preview(os.path.join(out_dir, 'costmap.png'), costmap)
-        written.append('costmap.png')
+        written.append(os.path.join(out_dir, 'costmap.png'))
     with open(os.path.join(out_dir, 'metadata.json'), 'w') as f:
         json.dump(meta, f, indent=2, default=str)
-    written.append('metadata.json')
-    return [os.path.join(out_dir, w) for w in written]
+    return written + [os.path.join(out_dir, 'metadata.json')]

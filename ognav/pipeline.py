@@ -103,15 +103,17 @@ def pick_device(device):
 def run(lat=None, lon=None, extent=None, out_dir='ognav_output', lidar=None,
         lidar_epsg=None, image=None, osm=None, no_osm=False, resolution=2.0,
         device='auto', lidar_source='auto', max_points=40_000_000,
-        inputs_only=False, weights=None, log=print):
+        inputs_only=False, weights=None, log=print, on_stage=None):
     """Build the costmap for a square AOI and write it to out_dir.
 
     lidar: list of LAS/LAZ files (required outside the US). Without lat/lon
-    the AOI is the extent of these files.
+    the AOI is the extent of these files. on_stage(name, info) is called as
+    steps finish: aoi, imagery, osm, lidar, inputs, model, done.
     """
+    stage = on_stage or (lambda name, info=None: None)
     from ognav.download.imagery import fetch_imagery
     from ognav.download.osm import fetch_osm
-    from ognav.export import save_outputs
+    from ognav.export import save_costmaps, save_inputs
     from ognav.raster import build_inputs
 
     if lat is None or lon is None:
@@ -127,6 +129,8 @@ def run(lat=None, lon=None, extent=None, out_dir='ognav_output', lidar=None,
     src = os.path.join(out_dir, 'sources')
     os.makedirs(src, exist_ok=True)
     log(f"AOI: ({lat:.6f}, {lon:.6f}), {extent:.0f} m square, EPSG:{epsg}")
+    stage('aoi', dict(lat=lat, lon=lon, extent=extent, epsg=epsg,
+                      bounds_wgs84=list(aoi.bounds_wgs84)))
 
     laz = os.path.join(src, 'lidar.laz')
     lidar_info_path = os.path.join(src, 'lidar.json')
@@ -137,15 +141,16 @@ def run(lat=None, lon=None, extent=None, out_dir='ognav_output', lidar=None,
         if not os.path.exists(tif):
             fetch_imagery(aoi.bounds_proj, epsg, tif + '.part.tif', log=log)
             os.replace(tif + '.part.tif', tif)
+        stage('imagery', tif)
 
     def get_osm():
-        if no_osm or os.path.exists(gpkg) or os.path.exists(gpkg + '.none'):
-            return
-        try:
-            if fetch_osm(aoi.bounds_proj, epsg, gpkg, log=log) is None:
-                open(gpkg + '.none', 'w').close()       # no OSM features here
-        except Exception as e:
-            log(f"osm: failed, continuing without it ({e})")
+        if not (no_osm or os.path.exists(gpkg) or os.path.exists(gpkg + '.none')):
+            try:
+                if fetch_osm(aoi.bounds_proj, epsg, gpkg, log=log) is None:
+                    open(gpkg + '.none', 'w').close()       # no OSM features here
+            except Exception as e:
+                log(f"osm: failed, continuing without it ({e})")
+        stage('osm', gpkg if os.path.exists(gpkg) and not no_osm else None)
 
     # imagery and OSM come from other hosts: fetch them during the lidar step
     with ThreadPoolExecutor(2) as pool:
@@ -160,12 +165,16 @@ def run(lat=None, lon=None, extent=None, out_dir='ognav_output', lidar=None,
                           download_lidar(aoi, laz, src, lidar_source, max_points, log))
             with open(lidar_info_path, 'w') as f:
                 json.dump(lidar_info, f, indent=2)
+        stage('lidar', lidar_info)
         for j in jobs:
             j.result()
 
     osm_path = gpkg if os.path.exists(gpkg) and not no_osm else None
     log(f"inputs: rasterizing at {resolution} m/cell")
     input_map, image_pil, frame = build_inputs(laz, tif, osm_path, epsg, resolution)
+    for p in save_inputs(out_dir, frame, epsg, input_map):
+        log(f"wrote {p}")
+    stage('inputs', list(frame.shape))
     if max(frame.shape) > 1280:
         log(f"note: {frame.shape[1]}x{frame.shape[0]} cells; the model runs at "
             f"1024x1024 (trained on ~2 km tiles at ~2 m), larger areas lose detail")
@@ -176,6 +185,7 @@ def run(lat=None, lon=None, extent=None, out_dir='ognav_output', lidar=None,
         from ognav.costmap.generate import DEFAULT_WEIGHTS, costmap_gen, release_model
         used_device = pick_device(device)
         log(f"costmap: running the model on {used_device}")
+        stage('model', used_device)
         try:
             costmap, terrain = costmap_gen(input_map, image_pil, used_device,
                                            weights or DEFAULT_WEIGHTS)
@@ -201,9 +211,9 @@ def run(lat=None, lon=None, extent=None, out_dir='ognav_output', lidar=None,
                      osm=None if osm_path is None else
                      ('user' if osm else 'OpenStreetMap contributors (ODbL)')),
     )
-    paths = save_outputs(out_dir, frame, epsg, input_map, costmap, terrain, meta)
-    for p in paths:
+    for p in save_costmaps(out_dir, frame, epsg, costmap, terrain, meta):
         log(f"wrote {p}")
+    stage('done', meta)
     return dict(costmap=costmap, terrain=terrain, input_map=input_map,
                 frame=frame, epsg=epsg, meta=meta)
 

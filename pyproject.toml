@@ -36,9 +36,10 @@ Paper = "https://arxiv.org/abs/2607.23743"
 
 [project.scripts]
 ognav = "ognav.cli:main"
+ognav-web = "ognav.web.server:main"
 
 [tool.setuptools.packages.find]
 include = ["ognav*"]
 
 [tool.setuptools.package-data]
-ognav = ["weights/*.pth"]
+ognav = ["weights/*.pth", "web/static/*"]

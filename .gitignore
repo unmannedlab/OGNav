@@ -7,3 +7,4 @@ outputs/
 *.laz
 *.las
 *.part
+ognav_runs/
