@@ -172,6 +172,39 @@ views.inputs.map.on('click', (e) => {
 });
 views.costmap.map.on('click', (e) => showValues(e, views.costmap.map));
 
+// ------------------------------------------------------ lidar coverage
+// Rough outlines of where public lidar downloads automatically
+// (static/lidar_coverage.geojson, built by ognav.download.lidar.coverage).
+// Clicks pass through to the map, so picking and drawing still work.
+let coverage = null;
+async function showCoverage(on) {
+  const m = views.inputs.map;
+  $('coverage-note').hidden = !on;
+  if (!on) { if (coverage) m.removeLayer(coverage); return; }
+  if (!coverage) {
+    m.createPane('coverage');
+    m.getPane('coverage').style.zIndex = 350;      // under the run's rasters
+    try {
+      const res = await fetch('/static/lidar_coverage.geojson');
+      const data = await res.json();
+      if (data.generated) $('coverage-date').textContent = ` (built ${data.generated})`;
+      coverage = L.geoJSON(data, {
+        pane: 'coverage',
+        style: { color: '#00e5ff', weight: 1, fillColor: '#00e5ff', fillOpacity: 0.2 },
+        onEachFeature: (f, layer) => layer.bindTooltip(f.properties.name, { sticky: true }),
+      });
+    } catch (e) {
+      $('coverage-note').textContent = 'Could not load the coverage map.';
+      return;
+    }
+  }
+  if ($('coverage').checked) coverage.addTo(m);
+}
+$('coverage').addEventListener('change', (e) => {
+  selectTab('inputs');
+  showCoverage(e.target.checked);
+});
+
 // ------------------------------------------------------------- layers
 function renderLayerList(view, available) {
   const v = views[view];

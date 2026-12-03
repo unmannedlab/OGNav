@@ -23,10 +23,14 @@ from .base import LidarSource
 from .planetary import PlanetaryComputerSource
 from .ept import EPTSource
 from .opentopography import OpenTopographySource
+from .bavaria import BavariaSource
+from .berlin import BerlinSource
 from .brandenburg import BrandenburgSource
 from .canada import CanadaSource
+from .csiro import CSIROSource
 from .england import EnglandSource
 from .ept import SaoPauloSource
+from .flai import FlaiSource
 from .flanders import FlandersSource
 from .france import FranceSource
 from .japan import JapanSource
@@ -50,11 +54,20 @@ STATE_SOURCES: dict[str, type[LidarSource]] = {
 REGIONAL_SOURCES: list[type[LidarSource]] = [
     CanadaSource, NOAASource,                            # North America
     FranceSource, SwissSource, NRWSource, NetherlandsSource, LuxembourgSource,
-    FlandersSource, BrandenburgSource,
+    FlandersSource, BrandenburgSource, BerlinSource, BavariaSource,
     PolandSource, EnglandSource, ScotlandSource,         # Europe
+    FlaiSource,                                          # Europe (Flai COPC mirror)
     JapanSource,                                         # Asia
+    CSIROSource,                                         # Australia
     SaoPauloSource,                                      # South America
 ]
+
+
+# The US and its territories (Alaska and the Aleutians past 180°, Hawaii,
+# Puerto Rico, American Samoa, Guam and the Northern Marianas): the US
+# sources (state lookup, USGS, EPT, Planetary Computer) are queried only here.
+US_REGIONS = [(-180.0, -15.0, -64.0, 72.0), (172.0, 50.0, 180.0, 54.0),
+              (144.0, 13.0, 146.5, 21.0)]
 
 
 def _in_region(aoi: AOI, region) -> bool:
@@ -147,7 +160,7 @@ def sources_for(
     cache_dir: Optional[str] = None,
     **kwargs,
 ) -> list[LidarSource]:
-    """Matching state sources + USGS + OpenTopography. Boundary layers auto-download by default.
+    """Matching state sources + USGS (in the US), regional sources + OpenTopography. Boundary layers auto-download by default.
 
     Set download=False to stay offline; then a state layer is used only if you
     supply one, otherwise the run is USGS-only.
@@ -155,7 +168,8 @@ def sources_for(
     sources: list[LidarSource] = []
     states: set[str] = set()
 
-    spath = _resolve_layer(states_path, "state", download, cache_dir)
+    in_us = any(_in_region(aoi, r) for r in US_REGIONS)
+    spath = _resolve_layer(states_path, "state", download, cache_dir) if in_us else None
     if spath:
         states = identify_states(aoi, spath)
         counties = None
@@ -171,11 +185,12 @@ def sources_for(
             else:
                 sources.append(factory())
 
-    sources.append(USGSSource())   # national
-    if states:                     # AWS EPT copy, found by state name
-        sources.append(EPTSource(states, max_points=kwargs.get("max_points"),
-                                 cache_dir=cache_dir))
-    sources.append(PlanetaryComputerSource())   # COPC mirror (<= 2022)
+    if in_us:
+        sources.append(USGSSource())   # national
+        if states:                     # AWS EPT copy, found by state name
+            sources.append(EPTSource(states, max_points=kwargs.get("max_points"),
+                                     cache_dir=cache_dir))
+        sources.append(PlanetaryComputerSource())   # COPC mirror (<= 2022)
     for factory in REGIONAL_SOURCES:
         if _in_region(aoi, factory.region):
             params = inspect.signature(factory.__init__).parameters

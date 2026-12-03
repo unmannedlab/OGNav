@@ -22,9 +22,9 @@ from ognav import __version__
 from ognav.download.lidar.aoi import AOI
 
 SOURCE_NAMES = {'usgs': 'USGS', 'tx': 'TX', 'ept': 'EPT', 'pc': 'PC', 'ot': 'OT',
-                'ca': 'CA', 'noaa': 'NOAA', 'bb': 'BB', 'fr': 'FR', 'ch': 'CH', 'nrw': 'NRW', 'ahn': 'AHN',
+                'ca': 'CA', 'noaa': 'NOAA', 'bb': 'BB', 'be': 'BE', 'by': 'BY', 'fr': 'FR', 'ch': 'CH', 'nrw': 'NRW', 'ahn': 'AHN',
                 'lu': 'LU', 'vl': 'VL', 'pl': 'PL', 'ea': 'EA', 'scot': 'SCOT', 'jp': 'JP',
-                'sp': 'SP'}
+                'sp': 'SP', 'flai': 'FLAI', 'csiro': 'CSIRO'}
 
 
 class NoLidarError(RuntimeError):

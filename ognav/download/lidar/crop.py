@@ -77,7 +77,11 @@ def _download(url: str, dest_dir: str, session: requests.Session) -> str:
                             else set())
     for attempt in range(len(RETRY_WAITS) + 1):
         have = os.path.getsize(tmp) if os.path.exists(tmp) else 0
-        headers = {"Range": f"bytes={have}-"} if have else {}
+        # identity: some servers (geodaten.bayern.de) gzip binary files on
+        # the fly when gzip is accepted, ignoring Range (no resume).
+        headers = {"Accept-Encoding": "identity"}
+        if have:
+            headers["Range"] = f"bytes={have}-"
         try:
             with session.get(url, stream=True, timeout=300, headers=headers) as r:
                 if r.status_code == 416 and have:
@@ -114,7 +118,8 @@ class _HTTPRangeFile(io.RawIOBase):
 
     def __init__(self, url: str, session: requests.Session, block: int = 8 << 20):
         self.url, self.session, self.block = url, session, block
-        r = session.get(url, headers={"Range": "bytes=0-0"}, timeout=120,
+        r = session.get(url, headers={"Range": "bytes=0-0", "Accept-Encoding": "identity"},
+                        timeout=120,
                         allow_redirects=True)
         r.raise_for_status()
         if r.status_code != 206:
@@ -138,7 +143,8 @@ class _HTTPRangeFile(io.RawIOBase):
 
     def _fetch(self, start, end):
         for attempt in range(len(RETRY_WAITS) + 1):
-            r = self.session.get(self.url, headers={"Range": f"bytes={start}-{end}"},
+            r = self.session.get(self.url, headers={"Range": f"bytes={start}-{end}",
+                                              "Accept-Encoding": "identity"},
                                  timeout=300)
             if r.status_code in RETRY_STATUS and attempt < len(RETRY_WAITS):
                 time.sleep(retry_after(r, RETRY_WAITS[attempt]))

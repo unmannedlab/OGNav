@@ -31,6 +31,11 @@
             <button id="draw" type="button" class="secondary">Draw area on map</button>
             <span class="hint">or click the map to set the centre</span>
           </div>
+          <label class="check"><input id="coverage" type="checkbox"> Show where public lidar is available</label>
+          <p id="coverage-note" class="hint" hidden>Shaded areas download lidar automatically.
+            Outlines are rough<span id="coverage-date"></span>; each run checks the exact area.
+            Elsewhere, pass your own lidar under Options
+            (<a href="https://github.com/unmannedlab/OGNav/blob/main/docs/lidar_manual_sources.md" target="_blank" rel="noopener">where to download it</a>).</p>
 
           <details>
             <summary>Options</summary>
@@ -51,6 +56,8 @@
                   <option value="ch">swisstopo (Switzerland)</option>
                   <option value="nrw">Geobasis NRW (Germany)</option>
                   <option value="bb">LGB Brandenburg (Germany)</option>
+                  <option value="be">Berlin ALS 2021 (Germany)</option>
+                  <option value="by">LDBV Bavaria (Germany)</option>
                   <option value="ahn">AHN (Netherlands)</option>
                   <option value="lu">Luxembourg</option>
                   <option value="vl">DHMV (Flanders)</option>
@@ -59,6 +66,8 @@
                   <option value="scot">Scottish lidar</option>
                   <option value="jp">Japan point clouds</option>
                   <option value="sp">São Paulo</option>
+                  <option value="flai">Flai Open LiDAR (Europe)</option>
+                  <option value="csiro">CSIRO (parts of Australia)</option>
                   <option value="ot">OpenTopography</option>
                 </select></label>
             </div>

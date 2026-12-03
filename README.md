@@ -76,6 +76,8 @@ ognav-web            # open http://localhost:8000
 ```
 1. Enter the latitude, longitude and extent, click the map to set the centre,
    or **Draw area on map** and drag a box. The search box finds places by name.
+   Tick **Show where public lidar is available** to shade the areas where
+   lidar downloads automatically (rough outlines; hover for the source).
 2. Press **Generate costmap** and follow the steps and the live log.
 3. The **Inputs** tab shows the satellite image, elevation, slope, lidar
    intensity and OpenStreetMap as they become ready; the **Costmap** tab shows
@@ -90,7 +92,7 @@ authentication, so expose it only on trusted networks.
 
 ### Command line
 Where a public lidar source covers the area (see [Data sources](#data-sources):
-the US, Canada, much of western Europe, parts of Japan, New Zealand and
+the US, Canada, most of western and northern Europe, parts of Japan, New Zealand and
 more) everything is downloaded:
 ```bash
 ognav --lat 30.6115 --lon -96.4835 --extent 1000 --out rellis
@@ -107,7 +109,7 @@ ognav --lidar survey.laz --out site          # area taken from the files
 | Option | |
 |---|---|
 | `--resolution 2.0` | Meters per cell |
-| `--lidar-source ept` | Lidar source(s), comma separated: `usgs`, `tx`, `ept`, `pc`, `noaa`, `ca`, `fr`, `ch`, `nrw`, `bb`, `ahn`, `lu`, `vl`, `pl`, `ea`, `scot`, `jp`, `sp`, `ot` (default: the newest available) |
+| `--lidar-source ept` | Lidar source(s), comma separated: `usgs`, `tx`, `ept`, `pc`, `noaa`, `ca`, `fr`, `ch`, `nrw`, `bb`, `be`, `by`, `ahn`, `lu`, `vl`, `pl`, `ea`, `scot`, `jp`, `sp`, `flai`, `csiro`, `ot` (default: the newest available) |
 | `--lidar-epsg CODE` | CRS of lidar files that carry none |
 | `--image FILE.tif`, `--osm FILE.gpkg` | Use your own imagery or OpenStreetMap |
 | `--no-osm` | Do not use OpenStreetMap |
@@ -154,6 +156,8 @@ the model was trained with; use `elevation` for the terrain itself.
 | | [swisstopo swissSURFACE3D](https://www.swisstopo.admin.ch/en/height-model-swisssurface3d) | Switzerland |
 | | [Geobasis NRW 3D-Messdaten](https://www.opengeodata.nrw.de/produkte/geobasis/hm/3dm_l_las/) | Germany: North Rhine-Westphalia |
 | | [LGB Laserscandaten](https://data.geobasis-bb.de/geobasis/daten/als/laz/) | Germany: Brandenburg |
+| | [Berlin ALS 2021](https://gdi.berlin.de/data/a_als/atom/) | Germany: Berlin |
+| | [OpenData Bayern: Laserdaten](https://geodaten.bayern.de/opengeodata/OpenDataDetail.html?pn=laserdaten) | Germany: Bavaria |
 | | [AHN](https://www.ahn.nl/) (COPC, Het Waterschapshuis) | Netherlands |
 | | [Lidar 2024](https://data.public.lu/fr/datasets/lidar-2024-releve-3d-du-territoire-luxembourgeois/) (data.public.lu) | Luxembourg |
 | | [DHMV Open LiDAR](https://remotesensing.vlaanderen.be/apps/openlidar/) | Belgium: Flanders |
@@ -162,6 +166,8 @@ the model was trained with; use `elevation` for the terrain itself.
 | | [Scottish Remote Sensing Portal](https://remotesensingdata.gov.scot/) (AWS) | Scotland |
 | | [Japan point clouds](https://registry.opendata.aws/japan_pointcloud/) (AWS) | Japan: prefectures published so far, Kanagawa |
 | | [São Paulo M3DC](https://registry.opendata.aws/pmsp-lidar/) (EPT on AWS) | São Paulo city |
+| | [Flai Open LiDAR Data](https://github.com/flai-ai/open-lidar-data) (COPC mirror on AWS) | Denmark, Finland, Estonia, Latvia, Lithuania, Slovenia, Spain, Saxony, part of Wallonia, Dublin; England to 2022 |
+| | [CSIRO Data Access Portal](https://data.csiro.au/) | Australia: Fitzroy (WA), Mitchell and Herbert River (QLD), Norfolk Island |
 | | [OpenTopography](https://opentopography.org/) (bulk point clouds) | New Zealand, research sites worldwide |
 | | your own LAS/LAZ ([where to download by hand](docs/lidar_manual_sources.md)) | anywhere |
 | Satellite imagery | Esri World Imagery | Worldwide |
@@ -175,6 +181,11 @@ point cloud is cropped to the area, reprojected to UTM and thinned to
 for a 1 km area when data a year or two older is acceptable. England's survey server builds each
 5 km tile on request and is similarly slow (tens of minutes per tile); other
 national sources take seconds to a few minutes for a 1 km area.
+
+The web interface's coverage map is a static file,
+`ognav/web/static/lidar_coverage.geojson`. Rebuild it after adding a source,
+or now and then as OpenTopography and Japan grow:
+`python -m ognav.download.lidar.coverage` (about a minute).
 
 Map data © OpenStreetMap contributors (ODbL). Imagery © Esri and its
 providers; check the Esri terms of use for your application.
