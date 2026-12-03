@@ -28,7 +28,7 @@ The model uses the DINOv3 satellite backbone
 [`facebook/dinov3-vitl16-pretrain-sat493m`](https://huggingface.co/facebook/dinov3-vitl16-pretrain-sat493m)
 from Hugging Face. Accept its license on that page, then log in once:
 ```bash
-huggingface-cli login
+hf auth login
 ```
 The OGNav weights are included (`ognav/weights/ognav_costmap.pth`).
 
