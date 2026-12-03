@@ -1,6 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite the paper below."
 title: "OGNav"
+license: MIT
+repository-code: "https://github.com/unmannedlab/OGNav"
 authors:
   - family-names: Viswanath
     given-names: Kasi

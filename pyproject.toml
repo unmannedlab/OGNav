@@ -7,6 +7,8 @@ name = "ognav"
 version = "0.1.0"
 description = "Learning traversability for long-horizon off-road navigation: costmaps from lidar, satellite imagery and OpenStreetMap"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 authors = [
     { name = "Kasi Viswanath" },
@@ -34,6 +36,7 @@ dependencies = [
 
 [project.urls]
 Paper = "https://arxiv.org/abs/2607.23743"
+Repository = "https://github.com/unmannedlab/OGNav"
 
 [project.scripts]
 ognav = "ognav.cli:main"

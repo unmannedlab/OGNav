@@ -7,6 +7,7 @@
 **Kasi Viswanath · Jason M. Gregory · Shaunak Kolhe · Srikanth Saripalli**
 
 [![arXiv](https://img.shields.io/badge/arXiv-2607.23743-b31b1b.svg)](https://arxiv.org/abs/2607.23743)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 <img src="docs/web_interface.png" alt="OGNav web interface: a traversability costmap over satellite imagery, with the area form, progress and downloads" width="100%">
 
@@ -54,7 +55,7 @@ OpenStreetMap tracks, buildings and water are then applied as overrides.
 ## Installation
 Python ≥ 3.10. A CUDA GPU is recommended; the CPU works but is slower.
 ```bash
-git clone <repository-url> OGNav && cd OGNav
+git clone https://github.com/unmannedlab/OGNav.git && cd OGNav
 conda create -n ognav python=3.11 -y && conda activate ognav
 pip install -e .
 ```
@@ -160,6 +161,11 @@ providers; check the Esri terms of use for your application.
   Areas much larger than ~2 km per side lose detail.
 - A 500 m area takes a few minutes end to end with the fast lidar source on a
   laptop GPU (RTX 4060); re-running an area reuses its downloads.
+
+## License
+The code and model weights are released under the [MIT License](LICENSE). The
+data the pipeline downloads keeps its own terms (see [Data sources](#data-sources));
+the DINOv3 backbone is subject to Meta's DINOv3 license.
 
 ## Citation
 ```bibtex
