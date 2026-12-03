@@ -61,8 +61,9 @@ Other options:
 ```bash
 ognav-web            # then open http://localhost:8000
 ```
-Enter the latitude, longitude and extent (or click the map), then
-**Generate costmap**. The progress panel shows each step and the live log;
+Enter the latitude, longitude and extent, click the map to set the centre,
+or **Draw area on map** and drag a box (the area becomes the square covering
+it); the search box finds places by name. Then **Generate costmap**. The progress panel shows each step and the live log;
 the **Inputs** tab shows the satellite image, height, slope, intensity and
 OSM rasters as they become ready, and the **Costmap** tab the result over
 satellite imagery with downloads. Click a raster for its values at that

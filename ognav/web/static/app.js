@@ -33,17 +33,59 @@ let timer = null;
 let runOptions = {};
 
 // ---------------------------------------------------------------- maps
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 function makeMap(id) {
   const map = L.map(id, { zoomControl: true }).setView([39.0, -98.0], 4);
-  const imagery = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  // labels sit above the raster overlays and do not catch clicks
+  map.createPane('labels');
+  map.getPane('labels').style.zIndex = 450;
+  map.getPane('labels').style.pointerEvents = 'none';
+  const imagery = L.tileLayer(`${ESRI}/World_Imagery/MapServer/tile/{z}/{y}/{x}`,
     { maxZoom: 19, attribution: 'Imagery &copy; Esri' });
   const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
+  const places = L.tileLayer(`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`,
+    { maxZoom: 19, pane: 'labels' });
+  const roads = L.tileLayer(`${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`,
+    { maxZoom: 19, pane: 'labels', opacity: 0.8 });
   imagery.addTo(map);
-  L.control.layers({ Imagery: imagery, OpenStreetMap: osm }, null, { position: 'bottomleft' }).addTo(map);
+  places.addTo(map);
+  L.control.layers({ Imagery: imagery, OpenStreetMap: osm },
+                   { 'Place names': places, Roads: roads }, { position: 'bottomleft' }).addTo(map);
   L.control.scale({ position: 'bottomright' }).addTo(map);
+  searchControl().addTo(map);
   return map;
+}
+
+// Place search (OpenStreetMap Nominatim)
+function searchControl() {
+  const ctl = L.control({ position: 'topleft' });
+  ctl.onAdd = (map) => {
+    const box = L.DomUtil.create('form', 'search');
+    box.innerHTML = '<input type="search" placeholder="Search a place…" aria-label="Search a place">';
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
+    box.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = box.querySelector('input');
+      const q = input.value.trim();
+      if (!q) return;
+      input.disabled = true;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+        const hits = await res.json();
+        if (!hits.length) { input.value = ''; input.placeholder = `No match for “${q}”`; return; }
+        const [s, n, w, e2] = hits[0].boundingbox.map(Number);
+        map.fitBounds([[s, w], [n, e2]], { maxZoom: 15 });
+      } catch (err) {
+        input.placeholder = 'Search failed';
+      } finally {
+        input.disabled = false;
+      }
+    });
+    return box;
+  };
+  return ctl;
 }
 const views = {
   inputs: { map: makeMap('map-inputs'), overlay: null, layer: null, opacity: $('opacity-inputs'),
@@ -70,7 +112,49 @@ function aoiFromForm(fit) {
   if (Number.isFinite(lat) && Number.isFinite(lon) && ext > 0) drawAoi(aoiBounds(lat, lon, ext), fit);
 }
 ['lat', 'lon', 'extent'].forEach((id) => $(id).addEventListener('change', () => aoiFromForm(true)));
+// ---------------------------------------------------------- draw a box
+// Drag a box: the area becomes the square covering it (same centre, side =
+// longer side of the box), since the model works on square areas.
+let drawing = false, drawStart = null, drawBox = null, skipClick = false;
+function setDrawing(on) {
+  drawing = on;
+  const m = views.inputs.map;
+  $('draw').classList.toggle('active', on);
+  $('draw').textContent = on ? 'Drag a box… (Esc cancels)' : 'Draw area on map';
+  m.getContainer().classList.toggle('drawing', on);
+  if (on) { m.dragging.disable(); m.boxZoom.disable(); selectTab('inputs'); }
+  else { m.dragging.enable(); m.boxZoom.enable(); drawStart = null; }
+  if (!on && drawBox) { m.removeLayer(drawBox); drawBox = null; }
+}
+$('draw').addEventListener('click', () => setDrawing(!drawing));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawing) setDrawing(false); });
+views.inputs.map.on('mousedown', (e) => {
+  if (!drawing) return;
+  drawStart = e.latlng;
+  drawBox = L.rectangle([drawStart, drawStart], { color: '#4fc3f7', weight: 2, fillOpacity: 0.1 })
+    .addTo(views.inputs.map);
+});
+views.inputs.map.on('mousemove', (e) => {
+  if (drawing && drawStart) drawBox.setBounds([drawStart, e.latlng]);
+});
+views.inputs.map.on('mouseup', (e) => {
+  if (!drawing || !drawStart) return;
+  const m = views.inputs.map;
+  const b = L.latLngBounds(drawStart, e.latlng);
+  const c = b.getCenter();
+  const w = m.distance([c.lat, b.getWest()], [c.lat, b.getEast()]);
+  const h = m.distance([b.getSouth(), c.lng], [b.getNorth(), c.lng]);
+  skipClick = true;                        // the mouseup also fires a click
+  setDrawing(false);
+  if (Math.max(w, h) < 20) return;         // a click, not a box
+  $('lat').value = c.lat.toFixed(6);
+  $('lon').value = c.lng.toFixed(6);
+  $('extent').value = Math.min(20000, Math.max(50, Math.round(Math.max(w, h) / 10) * 10));
+  aoiFromForm(true);
+});
+
 views.inputs.map.on('click', (e) => {
+  if (skipClick || drawing) { skipClick = false; return; }
   // inside the shown raster: inspect values; elsewhere: pick a new centre
   const ov = views.inputs.overlay;
   if (currentRun && ov && ov.getBounds().contains(e.latlng)) return showValues(e, views.inputs.map);
