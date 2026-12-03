@@ -90,6 +90,12 @@ button#run:disabled { opacity: .55; cursor: default; }
 .runs li:hover { background: #f0f4f1; }
 .runs li:last-child { border-bottom: 0; }
 .runs .tag { font-size: 11px; color: var(--muted); }
+.open { margin-top: 10px; }
+.open-row { display: flex; gap: 6px; margin-top: 3px; }
+.open-row input {
+  flex: 1; min-width: 0; padding: 6px 8px; font: 12px ui-monospace, monospace;
+  border: 1px solid var(--line); border-radius: 5px;
+}
 
 .viewer { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 14px 14px 14px 0; }
 .tabs { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }

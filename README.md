@@ -68,7 +68,9 @@ the **Inputs** tab shows the satellite image, height, slope, intensity and
 OSM rasters as they become ready, and the **Costmap** tab the result over
 satellite imagery with downloads. Click a raster for its values at that
 point. Runs are kept in `ognav_runs/` (one folder per area) and can be
-reopened from the list or with `http://localhost:8000/?run=<name>`.
+reopened from the list or with `http://localhost:8000/?run=<name>`. To view
+results made elsewhere (e.g. with the `ognav` command), enter their folder
+under **Open a results folder**; it is linked into the runs list.
 Options: `--port`, `--runs <folder>`, `--host 0.0.0.0` to reach it from other
 machines (no authentication: use on trusted networks only). Lidar files for
 areas outside the US are given as paths on the machine running the server.

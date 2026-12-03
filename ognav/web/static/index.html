@@ -75,6 +75,14 @@
       <section class="card">
         <h2>Previous runs</h2>
         <ul id="runs" class="runs"><li class="muted">None yet</li></ul>
+        <form id="open-form" class="open" autocomplete="off">
+          <label>Open a results folder on this machine
+            <div class="open-row">
+              <input id="open-path" type="text" placeholder="~/ognav_output">
+              <button type="submit" class="secondary">Open</button>
+            </div></label>
+          <div id="open-error" class="error" hidden></div>
+        </form>
       </section>
     </aside>
 

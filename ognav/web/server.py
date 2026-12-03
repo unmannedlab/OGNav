@@ -129,6 +129,34 @@ class App:
         threading.Thread(target=work, daemon=True).start()
         return run
 
+    def open_folder(self, path):
+        """Make an existing OGNav output folder (CLI or elsewhere) viewable:
+        linked into the runs folder. Returns its run name."""
+        path = os.path.abspath(os.path.expanduser((path or '').strip()))
+        if not os.path.isdir(path):
+            raise ValueError(f'not a folder: {path}')
+        if not any(os.path.exists(os.path.join(path, f)) for f in
+                   ('costmap.tif', 'inputs.tif', 'elevation.tif')):
+            raise ValueError('no OGNav outputs (costmap.tif / inputs.tif) in that folder')
+        if os.path.dirname(path) == self.runs_dir:
+            return os.path.basename(path)
+        meta_path = os.path.join(path, 'metadata.json')
+        if os.path.exists(meta_path):
+            meta = json.load(open(meta_path))
+            c = meta['center']
+            base = f"aoi_{c['lat']:.4f}_{c['lon']:.4f}_{int(meta['extent_m'])}m"
+        else:
+            base = 'aoi_' + re.sub(r'[^A-Za-z0-9_.\-]+', '_', os.path.basename(path))
+        name, n = base, 1
+        while os.path.lexists(os.path.join(self.runs_dir, name)):
+            link = os.path.join(self.runs_dir, name)
+            if os.path.realpath(link) == os.path.realpath(path):
+                return name                                   # already opened
+            n += 1
+            name = f"{base}_{n}"
+        os.symlink(path, os.path.join(self.runs_dir, name))
+        return name
+
     def runs(self):
         out = []
         for d in sorted(glob.glob(os.path.join(self.runs_dir, 'aoi_*')), key=os.path.getmtime, reverse=True):
@@ -203,10 +231,13 @@ def make_handler(app):
                 self._error(500, str(e))
 
         def do_POST(self):
-            if urlparse(self.path).path != '/api/run':
+            route = urlparse(self.path).path
+            if route not in ('/api/run', '/api/open'):
                 return self._error(404, 'not found')
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get('Content-Length', 0))) or b'{}')
+                if route == '/api/open':
+                    return self._send(dict(run=app.open_folder(body.get('path'))))
                 self._send(dict(run=app.start(body)))
             except (ValueError, KeyError) as e:
                 self._error(400, str(e))

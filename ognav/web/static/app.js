@@ -440,6 +440,19 @@ async function loadRuns() {
   }
 }
 
+$('open-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('open-error').hidden = true;
+  const res = await fetch('/api/open', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: $('open-path').value }),
+  });
+  const body = await res.json();
+  if (!res.ok) { $('open-error').textContent = body.error; $('open-error').hidden = false; return; }
+  await loadRuns();
+  loadRun(body.run, true);
+});
+
 // ----------------------------------------------------------------- init
 resetStages();
 renderLayerList('inputs', []);
